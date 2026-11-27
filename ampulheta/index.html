@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Timer — Jogos da Turma</title>
+<title>Ampulheta — Jogos da Turma</title>
 <meta name="description" content="Escolha os segundos, aperte, e o celular apita quando acabar. O relógio que apressa os outros jogos.">
 <meta name="theme-color" content="#FFA552">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23FFA552' stroke='%23141110' stroke-width='3'/%3E%3Ccircle cx='16' cy='18' r='8' fill='%23fff' stroke='%23141110' stroke-width='2.8'/%3E%3Cpath d='M16 18V13.5M13 7h6' fill='none' stroke='%23141110' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23FFA552' stroke='%23141110' stroke-width='3'/%3E%3Cpath d='M9 7h14M9 25h14M11 7c0 6 10 6 10 9s-10 3-10 9M21 7c0 6-10 6-10 9s10 3 10 9' fill='none' stroke='%23141110' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M13 23.5c1-2 5-2 6 0z' fill='%23141110'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../comum.css">
 <style>
-/* Só o que é do Timer. A base (cor, fonte, botão, painel, carta) está em
+/* Só o que é da Ampulheta. A base (cor, fonte, botão, painel, carta) está em
    ../comum.css — não mexa lá por causa deste jogo. */
 .topo{margin-bottom:18px}
 .titulo{font-size:44px;margin:16px 0 4px}
@@ -55,13 +55,13 @@
 <div id="app">
   <div class="topo">
     <a class="botao mini" href="../">‹ Outros jogos</a>
-    <h1 class="marca titulo">Timer</h1>
+    <h1 class="marca titulo">Ampulheta</h1>
     <p class="fraco">Escolha o tempo, aperte e ponha o celular no meio da mesa.</p>
   </div>
 
   <div class="pilha">
     <div class="carta" id="carta">
-      <div class="faixa"><span>⏱️ Timer</span><span id="estado">pronto</span></div>
+      <div class="faixa"><span>⏳ Ampulheta</span><span id="estado">pronto</span></div>
       <div class="corpo">
         <button class="mostrador" id="mostrador" aria-label="Começar ou pausar">
           <div class="numero" id="numero">30</div>
@@ -109,7 +109,7 @@ const $ = s => document.querySelector(s);
 const PRONTOS = [10, 15, 20, 30, 45, 60, 90, 120];
 const MIN = 1, MAX = 60 * 60;
 
-let guardado = parseInt(localStorage.getItem("timer.segundos"), 10);
+let guardado = parseInt(localStorage.getItem("ampulheta.segundos"), 10);
 const T = {
   escolhido: guardado >= MIN && guardado <= MAX ? guardado : 30,
   fase: "pronto",          // pronto | contando | pausado | acabou
@@ -119,7 +119,7 @@ const T = {
 };
 // Aviso antes do fim: quantos segundos antes começa o tique. 0 = nenhum, e é o
 // padrão — no meio da rodada o tique distrai a mesa.
-guardado = parseInt(localStorage.getItem("timer.aviso"), 10);
+guardado = parseInt(localStorage.getItem("ampulheta.aviso"), 10);
 T.aviso = [0, 3, 5, 10].includes(guardado) ? guardado : 0;
 
 /* ------------------------------------------------------------- som */
@@ -258,7 +258,7 @@ function acabou(){
 /* ------------------------------------------------------------- escolher */
 function escolhe(seg){
   T.escolhido = Math.min(MAX, Math.max(MIN, seg));
-  localStorage.setItem("timer.segundos", T.escolhido);
+  localStorage.setItem("ampulheta.segundos", T.escolhido);
   if (T.fase === "acabou") fase("pronto");
   desenhaPronto();
 }
@@ -290,7 +290,7 @@ function desenhaAviso(){
 $("#avisos").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   T.aviso = +b.dataset.aviso;
-  localStorage.setItem("timer.aviso", T.aviso);
+  localStorage.setItem("ampulheta.aviso", T.aviso);
   desenhaAviso();
 });
 desenhaAviso();
