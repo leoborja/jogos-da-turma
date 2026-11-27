@@ -58,6 +58,9 @@ html{touch-action:manipulation}
 .dupla button{padding:15px 8px;font-size:17px}
 
 .avisos{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:9px}
+.sons{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.sons button{padding:10px 4px 9px;font-size:14.5px;line-height:1.15}
+.sons button span{display:block;font-size:19px;margin-bottom:3px}
 .avisos button{padding:11px 4px;font-size:14.5px}
 </style>
 </head>
@@ -127,8 +130,14 @@ html{touch-action:manipulation}
         <button data-aviso="10">10 s</button>
       </div>
       <p class="fraco" id="explica-aviso" style="margin-top:10px"></p>
-      <p class="fraco" style="margin-top:10px">A tela fica acesa enquanto conta. Se o som não sair,
-        confira o volume do celular — no iPhone, a chave do silencioso também conta.</p>
+    </div>
+
+    <div class="bloco" id="bloco-som">
+      <p class="rotulo">Som do fim</p>
+      <div class="sons" id="sons"></div>
+      <p class="fraco" style="margin-top:10px">Toque num som pra ouvir. Todos vibram junto.
+        A tela fica acesa enquanto conta; se o som não sair, confira o volume do celular —
+        no iPhone, a chave do silencioso também conta.</p>
     </div>
   </div>
 </div>
@@ -150,6 +159,7 @@ const T = {
 // padrão — no meio da rodada o tique distrai a mesa.
 guardado = parseInt(localStorage.getItem("ampulheta.aviso"), 10);
 T.aviso = [0, 3, 5, 10].includes(guardado) ? guardado : 0;
+T.som = localStorage.getItem("ampulheta.som") || "apito";   // validado quando SONS existir
 
 /* ------------------------------------------------------------- som */
 let AC = null;
@@ -162,23 +172,91 @@ function audio(){
   }catch(e){}
   return AC;
 }
+// Uma nota: oscilador -> volume -> (filtro) -> saída. "curva" é uma lista de
+// [segundos, hz] pra frequência deslizar (a sirene).
+function nota(saida, hz, ini, dur, o = {}){
+  const ac = AC, t = ac.currentTime + ini;
+  const osc = ac.createOscillator(), g = ac.createGain();
+  osc.type = o.tipo || "square";
+  osc.frequency.setValueAtTime(hz, t);
+  if (o.detune) osc.detune.value = o.detune;
+  (o.curva || []).forEach(([dt, f]) => osc.frequency.linearRampToValueAtTime(f, t + dt));
+  const vol = o.vol ?? 0.25, ataque = o.ataque ?? 0.005;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + ataque);
+  if (o.segura) g.gain.setValueAtTime(vol, t + dur - 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  if (o.filtro){
+    const f = ac.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.value = o.filtro;
+    g.connect(f); f.connect(saida);
+  } else g.connect(saida);
+  osc.start(t); osc.stop(t + dur + 0.05);
+}
 function bip(hz, ms, quando = 0, volume = 0.08){
   const ac = audio(); if (!ac) return;
+  try{ nota(ac.destination, hz, quando, ms / 1000, {vol: volume}); }catch(e){}
+}
+
+// Os sons do fim. Cada um dura uns 2 a 3 segundos: alto o bastante pra furar
+// a conversa da mesa, curto o bastante pra não virar alarme de carro.
+const SONS = {
+  apito: {nome: "Apito", emoji: "📣", tocar: s => {
+    // três rajadas de três bipes
+    for (let r = 0; r < 3; r++)
+      for (let b = 0; b < 3; b++) nota(s, 1320, r * 0.9 + b * 0.16, 0.11);
+  }},
+  sino: {nome: "Sino", emoji: "🔔", tocar: s => {
+    // três badaladas; os parciais fora da série harmônica são o que soa a metal
+    for (let r = 0; r < 3; r++)
+      [[1, .3], [2.76, .12], [5.4, .07], [8.9, .03]].forEach(([m, v]) =>
+        nota(s, 784 * m, r * 0.85, 1.6 / Math.sqrt(m), {tipo: "sine", vol: v, ataque: .003}));
+  }},
+  buzina: {nome: "Buzina", emoji: "📢", tocar: s => {
+    // a buzina de programa de auditório: grave, rouca, três vezes
+    for (let r = 0; r < 3; r++)
+      for (const d of [-14, 14])
+        nota(s, 185, r * 0.62, 0.45,
+          {tipo: "sawtooth", vol: .2, ataque: .02, segura: true, detune: d, filtro: 1400});
+  }},
+  sirene: {nome: "Sirene", emoji: "🚨", tocar: s => {
+    // sobe e desce três vezes, sem parar no meio
+    const curva = [];
+    for (let r = 0; r < 3; r++) curva.push([r * 0.8 + 0.4, 1150], [r * 0.8 + 0.8, 650]);
+    nota(s, 650, 0, 2.4, {tipo: "triangle", vol: .35, ataque: .05, segura: true, curva});
+  }},
+  fanfarra: {nome: "Fanfarra", emoji: "🎺", tocar: s => {
+    // tã-tã-tã-tãããã: dó, mi, sol, e o dó de cima segurado
+    [[523, 0], [659, .16], [784, .32]].forEach(([hz, t]) =>
+      nota(s, hz, t, .14, {tipo: "square", vol: .18, filtro: 3000}));
+    for (const d of [-8, 8])
+      nota(s, 1046, .48, 1.1, {tipo: "square", vol: .16, segura: true, detune: d, filtro: 3000});
+    nota(s, 523, .48, 1.1, {tipo: "triangle", vol: .25, segura: true});
+  }},
+  mudo: {nome: "Só vibrar", emoji: "📳", tocar: () => {}},
+};
+
+// Cada toque sai por um volume próprio: assim dá pra calar o que estava tocando
+// (trocar de som na escolha, ou virar a ampulheta com o alarme ainda soando).
+let saidaAtual = null;
+function calar(){
+  if (!saidaAtual || !AC) return;
+  const g = saidaAtual; saidaAtual = null;
   try{
-    const t = ac.currentTime + quando;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = "square"; o.frequency.value = hz;
-    g.gain.setValueAtTime(volume, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
-    o.connect(g); g.connect(ac.destination);
-    o.start(t); o.stop(t + ms / 1000 + 0.02);
+    g.gain.setValueAtTime(g.gain.value, AC.currentTime);
+    g.gain.linearRampToValueAtTime(0, AC.currentTime + 0.08);
+    setTimeout(() => g.disconnect(), 200);
   }catch(e){}
 }
-function apito(){
-  // três rajadas de três bipes: dá pra ouvir com a mesa falando alto
-  for (let r = 0; r < 3; r++)
-    for (let b = 0; b < 3; b++)
-      bip(1320, 110, r * 0.9 + b * 0.16, 0.25);
+function tocaFim(qual = T.som){
+  const ac = audio(); if (!ac) return;
+  calar();
+  try{
+    const g = ac.createGain(); g.connect(ac.destination);
+    saidaAtual = g;
+    SONS[qual].tocar(g);
+  }catch(e){}
 }
 function tremer(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
 
@@ -234,6 +312,7 @@ function fase(f){
   $("#comecar").hidden = rodando;
   $("#escolha").hidden = rodando;
   $("#bloco-aviso").hidden = rodando;
+  $("#bloco-som").hidden = rodando;
   $("#pausar").textContent = f === "pausado" ? "Continuar" : "Pausar";
   $("#carta").classList.toggle("acabou", f === "acabou");
   // a página encolhe e cresce entre as fases; a ampulheta tem que ficar à vista
@@ -260,6 +339,7 @@ function passo(){
 function comecar(){
   audio();                 // destrava o som dentro do toque, senão o iOS cala
   if (T.girando) return;
+  calar();
   if (T.fase === "acabou"){
     const svg = $("#ampulheta");
     T.girando = true;
@@ -289,7 +369,7 @@ function partir(){
   agendaRede();
   T.raf = requestAnimationFrame(passo);
 }
-// Se a aba estiver escondida o requestAnimationFrame dorme; isto garante o apito.
+// Se a aba estiver escondida o requestAnimationFrame dorme; isto garante o som do fim.
 function agendaRede(){
   clearTimeout(T.rede);
   T.rede = setTimeout(() => { if (T.fase === "contando" && Date.now() >= T.fim) acabou(); },
@@ -313,6 +393,7 @@ function pausar(){
 }
 function parar(){
   cancelAnimationFrame(T.raf); clearTimeout(T.rede);
+  calar();
   soltarTela();
   fase("pronto");
   desenhaPronto();
@@ -322,7 +403,7 @@ function acabou(){
   if (T.fase === "acabou") return;
   mostra(0, 0);
   fase("acabou");
-  apito();
+  tocaFim();
   tremer([300, 150, 300, 150, 300]);
   soltarTela();
 }
@@ -357,7 +438,7 @@ function desenhaAviso(){
     b.classList.toggle("on", +b.dataset.aviso === T.aviso));
   $("#explica-aviso").textContent = T.aviso
     ? `Faz tique a cada segundo a partir de ${T.aviso} s do fim. Antes disso, silêncio.`
-    : "Silêncio até o zero: só apita quando acabar.";
+    : "Silêncio até o zero: só toca quando acabar.";
 }
 $("#avisos").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -366,6 +447,23 @@ $("#avisos").addEventListener("click", e => {
   desenhaAviso();
 });
 desenhaAviso();
+
+if (!SONS[T.som]) T.som = "apito";
+$("#sons").innerHTML = Object.entries(SONS).map(([id, x]) =>
+  `<button data-som="${id}"><span>${x.emoji}</span>${x.nome}</button>`).join("");
+function desenhaSom(){
+  document.querySelectorAll("#sons button").forEach(b =>
+    b.classList.toggle("on", b.dataset.som === T.som));
+}
+$("#sons").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  T.som = b.dataset.som;
+  localStorage.setItem("ampulheta.som", T.som);
+  desenhaSom();
+  tocaFim();
+  if (T.som === "mudo") tremer([300, 150, 300]);
+});
+desenhaSom();
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
