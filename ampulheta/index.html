@@ -54,8 +54,10 @@ html{touch-action:manipulation}
 .ajuste{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:9px;margin-top:12px}
 .ajuste button{padding:10px 4px;font-size:15px}
 
-.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.dupla button{padding:15px 8px;font-size:17px}
+/* durante a contagem: pausar, recomeçar (o do meio, amarelo, é o que faz a rodada andar) e parar */
+.dupla{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px}
+.dupla button{padding:15px 4px;font-size:16px}
+.dupla #reiniciar{background:var(--amarelo)}
 
 .avisos{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:9px}
 .sons{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
@@ -107,6 +109,7 @@ html{touch-action:manipulation}
 
     <div class="dupla" id="controles" hidden>
       <button id="pausar">Pausar</button>
+      <button id="reiniciar">↻ De novo</button>
       <button class="perigo" id="parar">Parar</button>
     </div>
 
@@ -391,6 +394,13 @@ function pausar(){
     T.raf = requestAnimationFrame(passo);
   }
 }
+// No meio da contagem, recomeçar do cheio com um toque só — pra rodada que
+// acabou antes do tempo (acertaram, passou a vez).
+function reiniciar(){
+  if (T.girando || (T.fase !== "contando" && T.fase !== "pausado")) return;
+  calar();
+  partir();
+}
 function parar(){
   cancelAnimationFrame(T.raf); clearTimeout(T.rede);
   calar();
@@ -430,6 +440,7 @@ document.querySelectorAll("[data-soma]").forEach(b =>
 $("#comecar").addEventListener("click", comecar);
 $("#pausar").addEventListener("click", pausar);
 $("#parar").addEventListener("click", parar);
+$("#reiniciar").addEventListener("click", reiniciar);
 $("#mostrador").addEventListener("click", () => {
   if (T.fase === "contando" || T.fase === "pausado") pausar(); else comecar();
 });
