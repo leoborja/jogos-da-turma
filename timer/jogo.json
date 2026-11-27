@@ -1,0 +1,12 @@
+{
+  "slug": "timer",
+  "nome": "Timer",
+  "tagline": "Escolha os segundos, aperte, e o celular apita quando acabar.",
+  "descricao": "Não é um jogo: é o relógio que apressa os outros. Escolha um tempo pronto (10 s, 30 s, 1 min…) ou ajuste de 5 em 5, aperte Começar e ponha o celular no meio da mesa. No zero ele apita e vibra. Se quiser, ele também avisa antes — tique a cada segundo a partir de 3, 5 ou 10 s do fim —, mas por padrão fica quieto até acabar, pra não atrapalhar a rodada. O tempo escolhido fica guardado, então a próxima é um toque só.",
+  "emoji": "⏱️",
+  "cor": "laranja",
+  "jogadores": "qualquer número de",
+  "duracao": "o tempo que vocês escolherem",
+  "precisa": "um celular com som",
+  "status": "pronto"
+}

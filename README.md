@@ -12,6 +12,7 @@ baixar nada, sem cadastro.
 | 🔟 | **[Top 10](top10/)** | A carta pergunta, a resposta é um ranking de dez. Vocês vão falando sem repetir e sem errar. 249 cartas de países e línguas. | pronto |
 | 🌍 | **[Geografia](geografia/)** | A carta pergunta e você digita: que país é essa bandeira, qual a capital daqui, de que país é essa capital. 240 lugares — 195 países e 45 territórios — e a carta abre explicando. Dá pra jogar sozinho. | pronto |
 | 🎭 | **[Imagem e Ação](imagem-e-acao/)** | Mostre a palavra sem falar e sem fazer barulho. 622 palavras em quatro casas — objeto, pessoa, ação e difícil — e cada carta mostra por que caiu na casa dela. | pronto |
+| ⏱️ | **[Timer](timer/)** | Não é jogo: é o relógio que apressa os outros. Escolha os segundos, aperte, e o celular apita e vibra no zero. | pronto |
 
 ## Como isso é montado
 

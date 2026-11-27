@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timer — Jogos da Turma</title>
+<meta name="description" content="Escolha os segundos, aperte, e o celular apita quando acabar. O relógio que apressa os outros jogos.">
+<meta name="theme-color" content="#FFA552">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23FFA552' stroke='%23141110' stroke-width='3'/%3E%3Ccircle cx='16' cy='18' r='8' fill='%23fff' stroke='%23141110' stroke-width='2.8'/%3E%3Cpath d='M16 18V13.5M13 7h6' fill='none' stroke='%23141110' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../comum.css">
+<style>
+/* Só o que é do Timer. A base (cor, fonte, botão, painel, carta) está em
+   ../comum.css — não mexa lá por causa deste jogo. */
+.topo{margin-bottom:18px}
+.titulo{font-size:44px;margin:16px 0 4px}
+
+/* ------------------------------------------------------------ o mostrador */
+.carta{--cor:var(--laranja)}
+.mostrador{width:100%;display:block;background:none;border:0;box-shadow:none;padding:22px 0 8px;
+  text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mostrador:hover,.mostrador:active{transform:none;box-shadow:none}
+.numero{font-family:var(--display);font-weight:900;font-size:clamp(96px,34vw,168px);
+  line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.unidade{font-family:var(--display);font-weight:800;font-size:13px;letter-spacing:.13em;
+  text-transform:uppercase;color:var(--cinza);margin-top:8px;min-height:18px}
+
+/* a barra que esvazia */
+.trilho{height:18px;border:var(--b);border-radius:99px;background:var(--papel);overflow:hidden;
+  margin:14px 2px 2px}
+.suco{height:100%;width:100%;background:var(--laranja);border-right:var(--b)}
+.trilho.pouco .suco{background:var(--coral)}
+
+/* acabou: a carta inteira pisca */
+.carta.acabou{animation:pisca .5s steps(1) 6}
+.carta.acabou .faixa{background:var(--coral)}
+@keyframes pisca{50%{background:var(--coral)}}
+
+/* ------------------------------------------------------------ escolher o tempo */
+.prontos{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.prontos button{padding:12px 4px;font-size:16px}
+.ajuste{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:9px;margin-top:12px}
+.ajuste button{padding:10px 4px;font-size:15px}
+
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dupla button{padding:15px 8px;font-size:17px}
+
+.avisos{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:9px}
+.avisos button{padding:11px 4px;font-size:14.5px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topo">
+    <a class="botao mini" href="../">‹ Outros jogos</a>
+    <h1 class="marca titulo">Timer</h1>
+    <p class="fraco">Escolha o tempo, aperte e ponha o celular no meio da mesa.</p>
+  </div>
+
+  <div class="pilha">
+    <div class="carta" id="carta">
+      <div class="faixa"><span>⏱️ Timer</span><span id="estado">pronto</span></div>
+      <div class="corpo">
+        <button class="mostrador" id="mostrador" aria-label="Começar ou pausar">
+          <div class="numero" id="numero">30</div>
+          <div class="unidade" id="unidade">segundos</div>
+        </button>
+        <div class="trilho" id="trilho"><div class="suco" id="suco"></div></div>
+      </div>
+    </div>
+
+    <button class="principal" id="comecar">Começar</button>
+
+    <div class="dupla" id="controles" hidden>
+      <button id="pausar">Pausar</button>
+      <button class="perigo" id="parar">Parar</button>
+    </div>
+
+    <div class="bloco" id="escolha">
+      <p class="rotulo">Quanto tempo</p>
+      <div class="prontos" id="prontos"></div>
+      <div class="ajuste">
+        <button data-soma="-10">−10</button>
+        <button data-soma="-5">−5</button>
+        <button data-soma="5">+5</button>
+        <button data-soma="10">+10</button>
+      </div>
+    </div>
+
+    <div class="bloco">
+      <p class="rotulo">Aviso antes de acabar</p>
+      <div class="avisos" id="avisos">
+        <button data-aviso="0">Sem aviso</button>
+        <button data-aviso="3">3 s</button>
+        <button data-aviso="5">5 s</button>
+        <button data-aviso="10">10 s</button>
+      </div>
+      <p class="fraco" id="explica-aviso" style="margin-top:10px"></p>
+      <p class="fraco" style="margin-top:10px">A tela fica acesa enquanto conta. Se o som não sair,
+        confira o volume do celular — no iPhone, a chave do silencioso também conta.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const PRONTOS = [10, 15, 20, 30, 45, 60, 90, 120];
+const MIN = 1, MAX = 60 * 60;
+
+let guardado = parseInt(localStorage.getItem("timer.segundos"), 10);
+const T = {
+  escolhido: guardado >= MIN && guardado <= MAX ? guardado : 30,
+  fase: "pronto",          // pronto | contando | pausado | acabou
+  resta: 0,                // ms que faltam (vale em pausado)
+  fim: 0,                  // Date.now() em que acaba (vale em contando)
+  raf: 0, rede: 0, ultimoTique: null, trava: null,
+};
+// Aviso antes do fim: quantos segundos antes começa o tique. 0 = nenhum, e é o
+// padrão — no meio da rodada o tique distrai a mesa.
+guardado = parseInt(localStorage.getItem("timer.aviso"), 10);
+T.aviso = [0, 3, 5, 10].includes(guardado) ? guardado : 0;
+
+/* ------------------------------------------------------------- som */
+let AC = null;
+function audio(){
+  // iOS: sem isso o Web Audio obedece à chave do silencioso.
+  try{ if (navigator.audioSession) navigator.audioSession.type = "playback"; }catch(e){}
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+  }catch(e){}
+  return AC;
+}
+function bip(hz, ms, quando = 0, volume = 0.08){
+  const ac = audio(); if (!ac) return;
+  try{
+    const t = ac.currentTime + quando;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "square"; o.frequency.value = hz;
+    g.gain.setValueAtTime(volume, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + ms / 1000 + 0.02);
+  }catch(e){}
+}
+function apito(){
+  // três rajadas de três bipes: dá pra ouvir com a mesa falando alto
+  for (let r = 0; r < 3; r++)
+    for (let b = 0; b < 3; b++)
+      bip(1320, 110, r * 0.9 + b * 0.16, 0.25);
+}
+function tremer(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+
+/* ------------------------------------------------------------- tela acesa */
+async function segurarTela(){
+  try{ if (!T.trava) T.trava = await navigator.wakeLock.request("screen"); }catch(e){}
+}
+function soltarTela(){
+  try{ T.trava && T.trava.release(); }catch(e){}
+  T.trava = null;
+}
+
+/* ------------------------------------------------------------- desenho */
+function formata(seg){
+  if (seg < 60) return {numero: String(seg), unidade: seg === 1 ? "segundo" : "segundos"};
+  const m = Math.floor(seg / 60), s = seg % 60;
+  return {numero: m + ":" + String(s).padStart(2, "0"), unidade: "minutos"};
+}
+function mostra(seg, fracao){
+  const f = formata(seg);
+  $("#numero").textContent = f.numero;
+  $("#unidade").textContent = f.unidade;
+  $("#suco").style.width = (fracao * 100) + "%";
+  $("#suco").style.borderRightWidth = fracao > 0 && fracao < 1 ? "3px" : "0";
+  $("#trilho").classList.toggle("pouco", T.fase !== "pronto" && T.aviso > 0 && seg <= T.aviso);
+}
+function desenhaPronto(){
+  mostra(T.escolhido, 1);
+  $("#comecar").textContent = `Começar · ${formata(T.escolhido).numero}${T.escolhido < 60 ? " s" : ""}`;
+  document.querySelectorAll("#prontos button").forEach(b =>
+    b.classList.toggle("on", +b.dataset.seg === T.escolhido));
+}
+function fase(f){
+  T.fase = f;
+  $("#estado").textContent = {pronto: "pronto", contando: "contando", pausado: "pausado", acabou: "acabou!"}[f];
+  const rodando = f === "contando" || f === "pausado";
+  $("#controles").hidden = !rodando;
+  $("#comecar").hidden = rodando;
+  $("#escolha").hidden = rodando;
+  $("#pausar").textContent = f === "pausado" ? "Continuar" : "Pausar";
+  $("#carta").classList.toggle("acabou", f === "acabou");
+  if (f === "acabou")
+    $("#comecar").textContent = `De novo · ${formata(T.escolhido).numero}${T.escolhido < 60 ? " s" : ""}`;
+}
+
+/* ------------------------------------------------------------- relógio */
+// Guardamos o instante em que acaba e perguntamos as horas a cada quadro:
+// setInterval atrasa, e com o app em segundo plano ele para de vez.
+function passo(){
+  const resta = Math.max(0, T.fim - Date.now());
+  const seg = Math.ceil(resta / 1000);
+  mostra(seg, resta / (T.escolhido * 1000));
+  if (T.aviso && seg <= T.aviso && seg > 0 && seg !== T.ultimoTique){
+    T.ultimoTique = seg; bip(seg === 1 ? 990 : 660, 60); tremer(20);
+  }
+  if (resta <= 0){ acabou(); return; }
+  T.raf = requestAnimationFrame(passo);
+}
+function comecar(){
+  audio();                 // destrava o som dentro do toque, senão o iOS cala
+  cancelAnimationFrame(T.raf); clearTimeout(T.rede);
+  T.fim = Date.now() + T.escolhido * 1000;
+  T.ultimoTique = null;
+  fase("contando");
+  bip(880, 70);
+  segurarTela();
+  agendaRede();
+  T.raf = requestAnimationFrame(passo);
+}
+// Se a aba estiver escondida o requestAnimationFrame dorme; isto garante o apito.
+function agendaRede(){
+  clearTimeout(T.rede);
+  T.rede = setTimeout(() => { if (T.fase === "contando" && Date.now() >= T.fim) acabou(); },
+    Math.max(0, T.fim - Date.now()) + 30);
+}
+function pausar(){
+  if (T.fase === "contando"){
+    T.resta = Math.max(0, T.fim - Date.now());
+    cancelAnimationFrame(T.raf); clearTimeout(T.rede);
+    fase("pausado");
+    bip(440, 60);
+  } else if (T.fase === "pausado"){
+    T.fim = Date.now() + T.resta;
+    fase("contando");
+    bip(880, 60);
+    agendaRede();
+    T.raf = requestAnimationFrame(passo);
+  }
+}
+function parar(){
+  cancelAnimationFrame(T.raf); clearTimeout(T.rede);
+  soltarTela();
+  fase("pronto");
+  desenhaPronto();
+}
+function acabou(){
+  cancelAnimationFrame(T.raf); clearTimeout(T.rede);
+  if (T.fase === "acabou") return;
+  mostra(0, 0);
+  fase("acabou");
+  apito();
+  tremer([300, 150, 300, 150, 300]);
+  soltarTela();
+}
+
+/* ------------------------------------------------------------- escolher */
+function escolhe(seg){
+  T.escolhido = Math.min(MAX, Math.max(MIN, seg));
+  localStorage.setItem("timer.segundos", T.escolhido);
+  if (T.fase === "acabou") fase("pronto");
+  desenhaPronto();
+}
+$("#prontos").innerHTML = PRONTOS.map(s =>
+  `<button data-seg="${s}">${s < 60 ? s + " s" : formata(s).numero}</button>`).join("");
+$("#prontos").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (b) escolhe(+b.dataset.seg);
+});
+document.querySelectorAll("[data-soma]").forEach(b =>
+  b.addEventListener("click", () => {
+    const novo = T.escolhido + +b.dataset.soma;
+    // de 1 s, "+5" leva a 5 s e não a 6 s: fica nos números redondos
+    escolhe(novo < MIN ? MIN : (T.escolhido === 1 && +b.dataset.soma > 0 ? +b.dataset.soma : novo));
+  }));
+
+$("#comecar").addEventListener("click", comecar);
+$("#pausar").addEventListener("click", pausar);
+$("#parar").addEventListener("click", parar);
+$("#mostrador").addEventListener("click", () => {
+  if (T.fase === "contando" || T.fase === "pausado") pausar(); else comecar();
+});
+function desenhaAviso(){
+  document.querySelectorAll("#avisos button").forEach(b =>
+    b.classList.toggle("on", +b.dataset.aviso === T.aviso));
+  $("#explica-aviso").textContent = T.aviso
+    ? `Faz tique a cada segundo a partir de ${T.aviso} s do fim. Antes disso, silêncio.`
+    : "Silêncio até o zero: só apita quando acabar.";
+}
+$("#avisos").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  T.aviso = +b.dataset.aviso;
+  localStorage.setItem("timer.aviso", T.aviso);
+  desenhaAviso();
+});
+desenhaAviso();
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (T.fase === "contando"){
+    segurarTela();         // o navegador solta a trava quando a aba some
+    if (Date.now() >= T.fim) acabou();
+  }
+});
+
+desenhaPronto();
+</script>
+</body>
+</html>
