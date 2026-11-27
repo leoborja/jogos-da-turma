@@ -14,24 +14,34 @@
 <style>
 /* Só o que é da Ampulheta. A base (cor, fonte, botão, painel, carta) está em
    ../comum.css — não mexa lá por causa deste jogo. */
+/* celular: toque rápido no +5 não vira zoom, segurar o mostrador não seleciona texto */
+html{touch-action:manipulation}
 .topo{margin-bottom:18px}
 .titulo{font-size:44px;margin:16px 0 4px}
 
 /* ------------------------------------------------------------ o mostrador */
 .carta{--cor:var(--laranja)}
-.mostrador{width:100%;display:block;background:none;border:0;box-shadow:none;padding:22px 0 8px;
-  text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mostrador{width:100%;display:block;background:none;border:0;box-shadow:none;padding:6px 0 2px;
+  text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .mostrador:hover,.mostrador:active{transform:none;box-shadow:none}
-.numero{font-family:var(--display);font-weight:900;font-size:clamp(96px,34vw,168px);
-  line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.numero{font-family:var(--display);font-weight:900;font-size:clamp(64px,19vw,96px);
+  line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin-top:14px}
 .unidade{font-family:var(--display);font-weight:800;font-size:13px;letter-spacing:.13em;
-  text-transform:uppercase;color:var(--cinza);margin-top:8px;min-height:18px}
+  text-transform:uppercase;color:var(--cinza);margin-top:6px;min-height:18px}
 
-/* a barra que esvazia */
-.trilho{height:18px;border:var(--b);border-radius:99px;background:var(--papel);overflow:hidden;
-  margin:14px 2px 2px}
-.suco{height:100%;width:100%;background:var(--laranja);border-right:var(--b)}
-.trilho.pouco .suco{background:var(--coral)}
+/* ------------------------------------------------------------ a ampulheta */
+/* A sombra fica no embrulho e não no desenho: assim ela não gira junto. */
+.vidro{display:flex;justify-content:center;filter:drop-shadow(4px 4px 0 var(--preto))}
+.vidro svg{height:clamp(130px,27vh,210px);width:auto;overflow:visible}
+.vidro svg.gira{transition:transform .5s cubic-bezier(.5,0,.3,1.2)}
+.areia{fill:var(--laranja);transition:fill .2s}
+.vidro.pouco .areia{fill:var(--coral)}
+.fio{stroke:var(--laranja);stroke-width:3.5;stroke-dasharray:5 5;opacity:0;
+  animation:cai .35s linear infinite}
+.vidro.pouco .fio{stroke:var(--coral)}
+.vidro.corre .fio{opacity:1}
+@keyframes cai{to{stroke-dashoffset:-10}}
 
 /* acabou: a carta inteira pisca */
 .carta.acabou{animation:pisca .5s steps(1) 6}
@@ -64,10 +74,29 @@
       <div class="faixa"><span>⏳ Ampulheta</span><span id="estado">pronto</span></div>
       <div class="corpo">
         <button class="mostrador" id="mostrador" aria-label="Começar ou pausar">
+          <div class="vidro" id="vidro">
+            <svg id="ampulheta" viewBox="0 0 120 180" aria-hidden="true">
+              <defs><clipPath id="dentro">
+                <path d="M22 18C22 62 54 74 54 90C54 106 22 118 22 162H98C98 118 66 106 66 90C66 74 98 62 98 18Z"/>
+              </clipPath></defs>
+              <path d="M22 18C22 62 54 74 54 90C54 106 22 118 22 162H98C98 118 66 106 66 90C66 74 98 62 98 18Z"
+                fill="#fff"/>
+              <g clip-path="url(#dentro)">
+                <path class="areia" id="areia-cima"/>
+                <path class="areia" id="areia-baixo"/>
+                <line class="fio" id="fio" x1="60" y1="88" x2="60" y2="162"/>
+              </g>
+              <path d="M22 18C22 62 54 74 54 90C54 106 22 118 22 162H98C98 118 66 106 66 90C66 74 98 62 98 18Z"
+                fill="none" stroke="#141110" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M37 30C39 52 50 64 53 72" fill="none" stroke="#141110" stroke-width="2"
+                stroke-linecap="round" opacity=".18"/>
+              <rect x="6" y="5" width="108" height="15" rx="5" fill="#141110"/>
+              <rect x="6" y="160" width="108" height="15" rx="5" fill="#141110"/>
+            </svg>
+          </div>
           <div class="numero" id="numero">30</div>
           <div class="unidade" id="unidade">segundos</div>
         </button>
-        <div class="trilho" id="trilho"><div class="suco" id="suco"></div></div>
       </div>
     </div>
 
@@ -89,7 +118,7 @@
       </div>
     </div>
 
-    <div class="bloco">
+    <div class="bloco" id="bloco-aviso">
       <p class="rotulo">Aviso antes de acabar</p>
       <div class="avisos" id="avisos">
         <button data-aviso="0">Sem aviso</button>
@@ -168,13 +197,28 @@ function formata(seg){
   const m = Math.floor(seg / 60), s = seg % 60;
   return {numero: m + ":" + String(s).padStart(2, "0"), unidade: "minutos"};
 }
+// fracao = quanto de areia ainda está em cima (1 = cheia, 0 = acabou)
+function areia(fracao){
+  const k = 1 - fracao;
+  // Os bulbos são funis, então a altura da areia não anda junto com o tempo:
+  // em cima a areia que sobra é um triângulo apontado pro gargalo (área ~ altura²),
+  // embaixo é um triângulo de cabeça pra baixo que enche a partir da base larga.
+  // em cima: a superfície desce de y=34 até o gargalo (y=90), com um funil no meio
+  const s = 90 - 56 * Math.sqrt(fracao);
+  $("#areia-cima").setAttribute("d", fracao > 0
+    ? `M0 ${s}Q60 ${s + 9 * fracao + 3} 120 ${s}V92H0Z` : "");
+  // embaixo: um montinho que sobe do fundo (y=162) até y=114, com o pico no meio
+  const m = 162 - 48 * (1 - Math.sqrt(1 - k)), b = 12 * Math.min(1, k * 3);
+  $("#areia-baixo").setAttribute("d", `M0 164V${m + b}Q60 ${m - b} 120 ${m + b}V164Z`);
+  $("#fio").setAttribute("y2", m);
+}
 function mostra(seg, fracao){
   const f = formata(seg);
   $("#numero").textContent = f.numero;
   $("#unidade").textContent = f.unidade;
-  $("#suco").style.width = (fracao * 100) + "%";
-  $("#suco").style.borderRightWidth = fracao > 0 && fracao < 1 ? "3px" : "0";
-  $("#trilho").classList.toggle("pouco", T.fase !== "pronto" && T.aviso > 0 && seg <= T.aviso);
+  areia(fracao);
+  $("#vidro").classList.toggle("pouco", T.fase !== "pronto" && T.aviso > 0 && seg <= T.aviso);
+  $("#vidro").classList.toggle("corre", T.fase === "contando" && fracao > 0);
 }
 function desenhaPronto(){
   mostra(T.escolhido, 1);
@@ -189,8 +233,11 @@ function fase(f){
   $("#controles").hidden = !rodando;
   $("#comecar").hidden = rodando;
   $("#escolha").hidden = rodando;
+  $("#bloco-aviso").hidden = rodando;
   $("#pausar").textContent = f === "pausado" ? "Continuar" : "Pausar";
   $("#carta").classList.toggle("acabou", f === "acabou");
+  // a página encolhe e cresce entre as fases; a ampulheta tem que ficar à vista
+  if (f === "contando" || f === "acabou") window.scrollTo(0, 0);
   if (f === "acabou")
     $("#comecar").textContent = `De novo · ${formata(T.escolhido).numero}${T.escolhido < 60 ? " s" : ""}`;
 }
@@ -208,8 +255,31 @@ function passo(){
   if (resta <= 0){ acabou(); return; }
   T.raf = requestAnimationFrame(passo);
 }
+// Recomeçar com a areia toda embaixo é virar a ampulheta: ela gira meia volta,
+// e de cabeça pra baixo o fundo cheio vira o topo cheio. Aí o relógio parte.
 function comecar(){
   audio();                 // destrava o som dentro do toque, senão o iOS cala
+  if (T.girando) return;
+  if (T.fase === "acabou"){
+    const svg = $("#ampulheta");
+    T.girando = true;
+    $("#vidro").classList.remove("corre", "pouco");
+    svg.classList.add("gira");
+    svg.style.transform = "rotate(180deg)";
+    bip(520, 50);
+    setTimeout(() => {
+      svg.classList.remove("gira");
+      svg.style.transform = "";
+      areia(1);
+      void svg.getBoundingClientRect();
+      T.girando = false;
+      partir();
+    }, 520);
+    return;
+  }
+  partir();
+}
+function partir(){
   cancelAnimationFrame(T.raf); clearTimeout(T.rede);
   T.fim = Date.now() + T.escolhido * 1000;
   T.ultimoTique = null;
@@ -226,10 +296,12 @@ function agendaRede(){
     Math.max(0, T.fim - Date.now()) + 30);
 }
 function pausar(){
+  if (T.girando) return;
   if (T.fase === "contando"){
     T.resta = Math.max(0, T.fim - Date.now());
     cancelAnimationFrame(T.raf); clearTimeout(T.rede);
     fase("pausado");
+    $("#vidro").classList.remove("corre");
     bip(440, 60);
   } else if (T.fase === "pausado"){
     T.fim = Date.now() + T.resta;
